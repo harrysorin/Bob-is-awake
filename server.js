@@ -134,8 +134,9 @@ createServer(async (req, res) => {
 
   try {
     const fp = join(ROOT, 'public', (p === '/' ? '/index.html' : p).replace(/\.\./g, ''));
+    const body = readFileSync(fp);
     res.writeHead(200, { 'content-type': MIME[fp.split('.').pop()] || 'application/octet-stream' });
-    res.end(readFileSync(fp));
+    res.end(body);
   } catch { res.writeHead(404); res.end(); }
 }).listen(PORT, () => console.log(`A New World: http://localhost:${PORT}  (speed x${SPEED})`));
 

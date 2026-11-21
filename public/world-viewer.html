@@ -83,7 +83,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
 renderer.toneMapping       = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 0.85;
 document.body.appendChild(renderer.domElement);
 
 const scene  = new THREE.Scene();
@@ -94,16 +94,20 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 50
 camera.position.set(0, 2, 20);   // altitudine ochi 2m
 
 // ── lumini ──────────────────────────────────────────────
-const sun = new THREE.DirectionalLight(0xfffaee, 2.5);
+const sun = new THREE.DirectionalLight(0xfffaee, 1.4);
 sun.position.set(80, 120, 60);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far  = 500;
-sun.shadow.camera.left = sun.shadow.camera.bottom = -250;
-sun.shadow.camera.right = sun.shadow.camera.top   =  250;
+sun.shadow.camera.far  = 600;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -300;
+sun.shadow.camera.right = sun.shadow.camera.top   =  300;
 scene.add(sun);
-scene.add(new THREE.AmbientLight(0xb0d0ff, 0.6));
+scene.add(new THREE.AmbientLight(0xc8d8f0, 0.8));
+// fill light din opus soarelui — elimina umbrele prea dure
+const fill = new THREE.DirectionalLight(0xddeeff, 0.3);
+fill.position.set(-80, 60, -60);
+scene.add(fill);
 
 // ── GLB ─────────────────────────────────────────────────
 new GLTFLoader().load('/world.glb', gltf => {
