@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>A New World — Spectator</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #000; overflow: hidden; font-family: monospace; }
+canvas { display: block; }
+
+#overlay {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(0,0,0,.7);
+  color: #fff; z-index: 10;
+}
+#overlay h1 { font-size: 2rem; margin-bottom: .5rem; letter-spacing: .1em; }
+#overlay p  { color: #aaa; margin-bottom: 1.5rem; }
+#overlay button {
+  padding: .7rem 2rem; font-size: 1rem; cursor: pointer;
+  background: #1a7aff; color: #fff; border: none; border-radius: 6px;
+}
+#overlay button:hover { background: #0056d6; }
+
+#hud {
+  position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%);
+  color: rgba(255,255,255,.5); font-size: .75rem; pointer-events: none;
+  display: none;
+}
+#crosshair {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 16px; height: 16px; pointer-events: none;
+  display: none;
+}
+#crosshair::before, #crosshair::after {
+  content: ''; position: absolute; background: rgba(255,255,255,.8);
+}
+#crosshair::before { width: 2px; height: 100%; left: 50%; transform: translateX(-50%); }
+#crosshair::after  { width: 100%; height: 2px; top: 50%; transform: translateY(-50%); }
+
+#pos {
+  position: fixed; top: .7rem; left: .7rem;
+  color: rgba(255,255,255,.45); font-size: .7rem; pointer-events: none;
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<div id="overlay">
+  <h1>A New World</h1>
+  <p>Click pentru a intra în lume</p>
+  <button id="enter-btn">Intră în lume</button>
+  <p style="margin-top:1rem;font-size:.8rem;color:#666">
+    WASD / săgeți · mouse · Space = sus · Shift = jos · Esc = ieși
+  </p>
+</div>
+
+<div id="crosshair"></div>
+<div id="hud">WASD · mouse look · Space/Shift = sus/jos · Esc = ieși</div>
+<div id="pos"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three":          "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+    "three/addons/":  "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader }         from 'three/addons/loaders/GLTFLoader.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+// ── scene ───────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+renderer.toneMapping       = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.appendChild(renderer.domElement);
+
+const scene  = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog        = new THREE.Fog(0x87ceeb, 80, 400);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(0, 2, 20);   // altitudine ochi 2m
+
+// ── lumini ──────────────────────────────────────────────
+const sun = new THREE.DirectionalLight(0xfffaee, 2.5);
+sun.position.set(80, 120, 60);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far  = 500;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -250;
+sun.shadow.camera.right = sun.shadow.camera.top   =  250;
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0xb0d0ff, 0.6));
+
+// ── GLB ─────────────────────────────────────────────────
+new GLTFLoader().load('/world.glb', gltf => {
+  const world = gltf.scene;
+  world.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow    = true;
+      o.receiveShadow = true;
+      // fixez emissive pentru semn si spawn pad
+      if (o.material?.emissiveIntensity > 0)
+        o.material.emissiveIntensity = 2;
+    }
+  });
+  scene.add(world);
+}, undefined, err => console.error('GLB load error', err));
+
+// ── controls ────────────────────────────────────────────
+const controls = new PointerLockControls(camera, document.body);
+scene.add(controls.getObject());
+
+const overlay = document.getElementById('overlay');
+const hud     = document.getElementById('hud');
+const cross   = document.getElementById('crosshair');
+const posEl   = document.getElementById('pos');
+
+document.getElementById('enter-btn').addEventListener('click', () => controls.lock());
+
+controls.addEventListener('lock', () => {
+  overlay.style.display = 'none';
+  hud.style.display = 'block';
+  cross.style.display = 'block';
+  posEl.style.display = 'block';
+});
+controls.addEventListener('unlock', () => {
+  overlay.style.display = 'flex';
+  hud.style.display = 'none';
+  cross.style.display = 'none';
+  posEl.style.display = 'none';
+});
+
+// ── miscare ──────────────────────────────────────────────
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup',   e => keys[e.code] = false);
+
+const SPEED = 15;   // m/s
+const v     = new THREE.Vector3();
+let prev    = performance.now();
+
+function move(dt) {
+  if (!controls.isLocked) return;
+  v.set(0, 0, 0);
+  if (keys['KeyW']     || keys['ArrowUp'])    v.z -= 1;
+  if (keys['KeyS']     || keys['ArrowDown'])  v.z += 1;
+  if (keys['KeyA']     || keys['ArrowLeft'])  v.x -= 1;
+  if (keys['KeyD']     || keys['ArrowRight']) v.x += 1;
+  if (keys['Space'])                          v.y += 1;
+  if (keys['ShiftLeft']|| keys['ShiftRight']) v.y -= 1;
+  if (v.lengthSq() > 0) v.normalize();
+  controls.moveRight(v.x * SPEED * dt);
+  controls.moveForward(-v.z * SPEED * dt);
+  camera.position.y += v.y * SPEED * dt;
+  // nu cobori sub nivelul solului
+  if (camera.position.y < 1.7) camera.position.y = 1.7;
+}
+
+// ── loop ────────────────────────────────────────────────
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - prev) / 1000, 0.05);
+  prev = now;
+  move(dt);
+  const p = camera.position;
+  posEl.textContent = `x ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)}`;
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

@@ -119,6 +119,7 @@ createServer(async (req, res) => {
   }
   if (p === '/api/events') return json(res, 200, db.prepare('SELECT hm, kind, text FROM events ORDER BY id DESC LIMIT 100').all());
   if (p === '/api/diary')  return json(res, 200, db.prepare('SELECT day, text FROM diary ORDER BY id DESC').all());
+  if (p === '/world') { res.writeHead(302, { location: '/world-viewer.html' }); res.end(); return; }
 
   if (p === '/api/admin/speed' && req.method === 'POST') {
     let body = ''; for await (const chunk of req) body += chunk;

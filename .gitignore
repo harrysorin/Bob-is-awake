@@ -1,1 +1,7 @@
 node_modules/
+data/
+blender/__pycache__/
+blender/*.blend1
+blender/render_preview.png
+blender/Untitled.blend
+*.bmp
